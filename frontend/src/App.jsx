@@ -19,6 +19,7 @@ function App() {
   const handleSend = async (text) => {
     if (!text.trim()) return;
 
+    // Add user message
     setMessages((prev) => [
       ...prev,
       {
@@ -32,6 +33,7 @@ function App() {
     try {
       const data = await sendMessage(text);
 
+      // Add AI response
       setMessages((prev) => [
         ...prev,
         {
@@ -70,7 +72,10 @@ function App() {
           loading={loading}
         />
 
-        <ChatInput onSend={handleSend} />
+        <ChatInput
+          onSend={handleSend}
+          setMessages={setMessages}
+        />
       </div>
     </div>
   );

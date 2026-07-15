@@ -1,18 +1,25 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { uploadPDF } from "../services/upload";
+import SpeechRecognition, {
+  useSpeechRecognition,
+} from "react-speech-recognition";
 
-function ChatInput({ onSend }) {
-  const [message, setMessage] = useState("");
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [uploadStatus, setUploadStatus] = useState("");
-
+function ChatInput({ onSend, setMessages }) {
   const fileInputRef = useRef(null);
 
-  const handleSend = () => {
-    if (!message.trim()) return;
+  const {
+    transcript,
+    listening,
+    resetTranscript,
+    browserSupportsSpeechRecognition,
+  } = useSpeechRecognition();
 
-    onSend(message);
-    setMessage("");
+  const handleSend = () => {
+    if (!transcript.trim()) return;
+
+    onSend(transcript);
+
+    resetTranscript();
   };
 
   const handleFileChange = async (e) => {
@@ -20,36 +27,36 @@ function ChatInput({ onSend }) {
 
     if (!file) return;
 
-    setSelectedFile(file);
-    setUploadStatus("Uploading PDF...");
-
     try {
-      const result = await uploadPDF(file);
+      await uploadPDF(file);
 
-      setUploadStatus("✅ PDF uploaded successfully!");
-
-      console.log(result);
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "user",
+          message: `📄 ${file.name}`,
+        },
+      ]);
     } catch (error) {
       console.error(error);
-      setUploadStatus("❌ Failed to upload PDF.");
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "ai",
+          message: "❌ Failed to upload PDF.",
+        },
+      ]);
     }
   };
+
+  if (!browserSupportsSpeechRecognition) {
+    return <h2>Your browser doesn't support Speech Recognition.</h2>;
+  }
 
   return (
     <div className="bg-slate-950 p-6">
       <div className="max-w-5xl mx-auto">
-
-        {selectedFile && (
-          <div className="mb-2 bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-sm text-violet-400">
-            📄 {selectedFile.name}
-          </div>
-        )}
-
-        {uploadStatus && (
-          <div className="mb-3 text-sm text-green-400">
-            {uploadStatus}
-          </div>
-        )}
 
         <div className="flex items-center gap-3 bg-slate-900 border border-slate-700 rounded-3xl px-5 py-4 shadow-xl">
 
@@ -71,16 +78,30 @@ function ChatInput({ onSend }) {
           <input
             type="text"
             placeholder="Message NovaAI..."
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") handleSend();
-            }}
+            value={transcript}
+            readOnly
             className="flex-1 bg-transparent outline-none text-white placeholder:text-slate-500"
           />
 
-          <button className="text-xl">
+          <button
+            onClick={() =>
+              SpeechRecognition.startListening({
+                continuous: true,
+                language: "en-IN",
+              })
+            }
+            className={`text-xl ${
+              listening ? "text-red-500 animate-pulse" : ""
+            }`}
+          >
             🎤
+          </button>
+
+          <button
+            onClick={() => SpeechRecognition.stopListening()}
+            className="text-yellow-400"
+          >
+            ⏹
           </button>
 
           <button
@@ -91,6 +112,13 @@ function ChatInput({ onSend }) {
           </button>
 
         </div>
+
+        {listening && (
+          <p className="text-red-400 mt-2">
+            🎤 Listening...
+          </p>
+        )}
+
       </div>
     </div>
   );

@@ -8,10 +8,17 @@ import google.generativeai as genai
 
 from services.pdf_reader import extract_text_from_pdf
 
+# Load environment variables
 load_dotenv()
 
+# Configure Gemini
 genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-model = genai.GenerativeModel("gemini-2.5-flash")
+
+# Updated model
+model = genai.GenerativeModel("gemini-flash-latest")
+
+# Store uploaded PDF text
+uploaded_pdf_text = ""
 
 app = FastAPI()
 
@@ -37,19 +44,63 @@ def home():
 
 @app.post("/chat")
 def chat(request: ChatRequest):
-    response = model.generate_content(request.message)
+    global uploaded_pdf_text
 
-    return {
-        "reply": response.text
-    }
+    try:
+        if uploaded_pdf_text:
+            prompt = f"""
+You are NovaAI, an intelligent AI assistant.
+
+Answer ONLY using the uploaded PDF.
+
+================ PDF =================
+
+{uploaded_pdf_text}
+
+======================================
+
+User Question:
+{request.message}
+"""
+
+            response = model.generate_content(prompt)
+
+        else:
+            response = model.generate_content(request.message)
+
+        return {
+            "reply": response.text
+        }
+
+    except Exception as e:
+        print("\n========== GEMINI ERROR ==========")
+        print(e)
+        print("==================================\n")
+
+        return {
+            "reply": f"Backend Error: {str(e)}"
+        }
 
 
 @app.post("/upload-pdf")
 async def upload_pdf(file: UploadFile = File(...)):
-    pdf_text = extract_text_from_pdf(file)
+    global uploaded_pdf_text
 
-    return {
-        "filename": file.filename,
-        "characters": len(pdf_text),
-        "preview": pdf_text[:1000]
-    }
+    try:
+        uploaded_pdf_text = extract_text_from_pdf(file)
+
+        return {
+            "success": True,
+            "filename": file.filename,
+            "characters": len(uploaded_pdf_text)
+        }
+
+    except Exception as e:
+        print("\n========== PDF ERROR ==========")
+        print(e)
+        print("================================\n")
+
+        return {
+            "success": False,
+            "error": str(e)
+        }
